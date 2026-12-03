@@ -868,16 +868,22 @@ void DriverNode::handle_command(
       const auto &measured = arm == DriverCore::Arm::kLeft
                                  ? state->left_position
                                  : state->right_position;
+      std::size_t worst = 0;
       double max_err = 0.0;
       for (std::size_t i = 0; i < measured.size(); ++i) {
-        max_err = std::max(max_err, std::abs((*last_command)[i] - measured[i]));
+        const double err = std::abs((*last_command)[i] - measured[i]);
+        if (err > max_err) {
+          max_err = err;
+          worst = i;
+        }
       }
       if (max_err > tracking_error_freeze_rad_) {
         freeze_offset = true;
         RCLCPP_WARN_THROTTLE(
             get_logger(), *get_clock(), 1000,
-            "%s relative assist: freeze offset (track err %.3f rad > %.3f)",
-            arm_name, max_err, tracking_error_freeze_rad_);
+            "%s relative assist: freeze offset (j%zu track err %.3f rad "
+            "> %.3f)",
+            arm_name, worst + 1, max_err, tracking_error_freeze_rad_);
       }
     }
   }
