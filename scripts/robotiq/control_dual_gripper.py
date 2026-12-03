@@ -71,7 +71,7 @@ LEFT_CLOSE_MM = 5.0   # 闭合：改这里
 
 # --- 右臂目标开度 (mm) ---
 RIGHT_OPEN_MM = 50.0  # 张开：改这里
-RIGHT_CLOSE_MM = 6.5  # 闭合：改这里
+RIGHT_CLOSE_MM = 3.0  # 闭合：改这里
 
 # 运动参数
 SPEED = 0x88   # 0~255
