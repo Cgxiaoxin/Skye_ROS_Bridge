@@ -780,7 +780,37 @@ class SkyeFactrTeleopNode(Node):
         self._report_sync(text, "failed")
         if exc.__cause__ is not None:
             self.get_logger().error(f"Additional error context: {exc.__cause__}")
+        self._probe_leader_bus_recovery(exc)
         self.shutdown_control()
+
+    def _probe_leader_bus_recovery(self, exc):
+        """After a bus-level read failure, record which IDs recover and when.
+
+        Must run before shutdown_control closes the port. The probe window
+        extends the torque-on period by at most ~3 s; in the observed failure
+        mode (sync read dead) the disable writes in shutdown_control fail
+        anyway, so this trades little for the outage duration per device.
+        """
+        if "sync read failed" not in str(exc):
+            return
+        probe = getattr(self._hardware, "probe_recovery", None)
+        if probe is None:
+            return
+        self.get_logger().warn(
+            "Leader bus outage: probing devices for 3.0 s before shutdown")
+        try:
+            transitions, never_recovered = probe(
+                duration_s=3.0, interval_s=0.2)
+        except Exception as probe_exc:
+            self.get_logger().error(f"Recovery probe failed: {probe_exc}")
+            return
+        for elapsed_s, ids in transitions:
+            self.get_logger().warn(
+                f"Recovery probe: IDs {ids} replied after {elapsed_s:.2f} s")
+        if never_recovered:
+            self.get_logger().error(
+                "Recovery probe: IDs %s never replied within 3.0 s",
+                never_recovered)
 
     def _publish_diagnostics(self, result, cycle_time):
         if self._diagnostic_pub is None:

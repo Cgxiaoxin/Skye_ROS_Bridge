@@ -566,7 +566,9 @@ def test_read_state_stops_after_bounded_retries(driver_factory, fake_sdk):
     with pytest.raises(driver_module.DynamixelSdkError, match="communication error"):
         driver.read_state()
 
-    assert fake_sdk.events == [("read.txRxPacket",)] * 3
+    # Retry bound is still 3 sync transactions; trailing events are the
+    # per-ID diagnostic pings appended after the retries are exhausted.
+    assert fake_sdk.events[:3] == [("read.txRxPacket",)] * 3
 
 
 def test_read_state_failure_diagnoses_missing_device_id(

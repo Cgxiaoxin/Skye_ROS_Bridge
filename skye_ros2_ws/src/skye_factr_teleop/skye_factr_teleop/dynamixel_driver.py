@@ -9,6 +9,7 @@ from numbers import Integral, Real
 import os
 from pathlib import Path
 from threading import RLock
+import time
 from types import MappingProxyType
 from typing import Protocol, Sequence, runtime_checkable
 
@@ -601,11 +602,9 @@ class DynamixelDriver(DynamixelIO):
             else:
                 self._check_sync_errors_locked()
                 detail = self._packet_handler.getTxRxResult(last_result)
-                if self._read_only:
-                    raise self._diagnose_sync_read_failure_locked(detail)
-                raise DynamixelSdkError(
-                    f"read_state sync read failed: {detail}"
-                )
+                # Ping every ID so the error names exactly which devices are
+                # unreachable (or that all replied, i.e. a transient glitch).
+                raise self._diagnose_sync_read_failure_locked(detail)
 
             self._check_sync_errors_locked()
             positions = np.empty(len(self._ids), dtype=float)
@@ -850,6 +849,46 @@ class DynamixelDriver(DynamixelIO):
         return DynamixelSdkError(
             f"read_state sync read failed: {sync_detail}; {diagnosis}"
         )
+
+    def probe_recovery(
+        self, duration_s: float = 3.0, interval_s: float = 0.2
+    ) -> tuple[list[tuple[float, list[int]]], list[int]]:
+        """Ping every device until each first replies, for at most duration_s.
+
+        Intended to run right after a bus-level failure, while the port is
+        still open, to record which devices stay unreachable and how long the
+        outage lasts. Returns (transitions, never_recovered): each transition
+        is (elapsed_s, IDs that first replied at that point); IDs that never
+        replied within the window are listed in never_recovered.
+        """
+        with self._lock:
+            if not self._port_open:
+                return [], []
+            start = time.monotonic()
+            deadline = start + duration_s
+            recovered: dict[int, float] = {}
+            transitions: list[tuple[float, list[int]]] = []
+            while True:
+                replied_now: list[int] = []
+                for dxl_id in self._ids:
+                    if dxl_id in recovered:
+                        continue
+                    _, comm_result, _device_error = self._packet_handler.ping(
+                        self._port_handler, dxl_id
+                    )
+                    if comm_result == COMM_SUCCESS:
+                        recovered[dxl_id] = time.monotonic() - start
+                        replied_now.append(dxl_id)
+                if replied_now:
+                    transitions.append((time.monotonic() - start, replied_now))
+                if (len(recovered) == len(self._ids)
+                        or time.monotonic() >= deadline):
+                    break
+                time.sleep(interval_s)
+            never_recovered = [
+                dxl_id for dxl_id in self._ids if dxl_id not in recovered
+            ]
+            return transitions, never_recovered
 
     def _validate_currents(self, currents_ma: Sequence[float]) -> list[int]:
         if isinstance(currents_ma, (str, bytes)):
