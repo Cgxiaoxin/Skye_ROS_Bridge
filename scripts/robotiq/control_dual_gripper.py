@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_robotiq_right_485 import (  # noqa: E402
     CH485A,
+    CH485B,
     ARM0,
     ARM1,
     GentoTerminal485,
@@ -57,12 +58,12 @@ from test_robotiq_right_485 import (  # noqa: E402
 #   与 opening_mm 换算（driver 内）:
 #     motor_norm = 1 - trigger_norm  →  opening_mm = 50 * (1 - motor_norm)
 #
-# 【硬件接线（本机实测）】
-#   左臂: ARM0 / 485A / slave 9
+# 【硬件接线（本机实测 2026-12-02）】
+#   左臂: ARM0 / 485B / slave 9
 #   右臂: ARM1 / 485A / slave 9
 # =============================================================================
 
-ROBOT_IP = "6.6.7.190"
+ROBOT_IP = "6.6.7.191"
 
 # --- 左臂目标开度 (mm) ---
 # 实机遥操：左闭 2 mm / 右闭 13 mm
@@ -80,7 +81,7 @@ MOVE_SETTLE_S = 2.0  # 动作后等待反馈稳定时间 (s)
 
 # 硬件映射
 GRIPPERS = {
-    "left": {"arm": ARM0, "label": "左臂", "chn": CH485A, "slave": SLAVE_ID_DEFAULT},
+    "left": {"arm": ARM0, "label": "左臂", "chn": CH485B, "slave": SLAVE_ID_DEFAULT},
     "right": {"arm": ARM1, "label": "右臂", "chn": CH485A, "slave": SLAVE_ID_DEFAULT},
 }
 
