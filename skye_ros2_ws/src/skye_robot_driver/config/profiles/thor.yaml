@@ -26,6 +26,6 @@ skye_robot_driver:
     gripper_right_robotiq_slave_id: 9
     # 闭合开度对齐 control_dual_gripper.py LEFT/RIGHT_CLOSE_MM
     gripper_left_robotiq_pos_min_mm: 5.0
-    gripper_right_robotiq_pos_min_mm: 6.5
+    gripper_right_robotiq_pos_min_mm: 5.0
     gripper_left_robotiq_pos_max_mm: 50.0
     gripper_right_robotiq_pos_max_mm: 50.0
