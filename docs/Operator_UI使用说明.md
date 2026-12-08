@@ -97,6 +97,22 @@ google-chrome --app=http://127.0.0.1:8765
 - 关/复能发布失败时 API 报错，UI 不翻转「开/关」状态。日志应出现 `[left] leader gate OFF：忽略 sync/teleop`。
 - **开启遥操** 仅在小臂状态为 `SYNCED` 时可点（无 follower 对齐步骤）。
 
+## 视野臂点位慢速巡航（View Waypoints）
+
+单臂作业时，**已 soft-gate 的那一侧大臂**可按配置点位以 **阻抗 8%** 速度绝对到位，作业侧继续相对遥操。
+
+配置文件（单文件，按机台 × 左右）：
+
+`skye_ros2_ws/src/skye_follower_align/config/view_waypoints.yaml`
+
+- `profiles.thor|orin.left|right.pointN`：大臂 J1..J7，单位 **deg**（节点内转 rad）
+- `vel_ratio` / `acc_ratio` 默认 `8`
+- 初版为占位零位姿，**上料/下料前请用实机标定后改写入**
+
+**操作顺序**：开始会话 → 关视野侧小臂 → 同步作业侧 → **开启遥操** → 点「进入 Point1/2/…」切换视野；「取消到位」可中止当前慢速运动。
+
+会话 playbook 会额外启动 `view_waypoint` 节点；健康项 `view_waypoint` 出现在侧栏。命令：`view_goto`（body 带 `point`）/ `view_goto_cancel`。
+
 ## 同步校正面板
 
 点 **同步**（遥操数采）或 DAgger **同步** 进入小臂同步相位时，主栏同步控件下方会显示 **同步校正**：左右分栏列出当前超阈值关节（位置/速度）与 settling 进度，便于手动微调。两侧进入 `SYNCED`（或离开 DAgger `HANDOVER_SYNC`）后面板自动隐藏。
