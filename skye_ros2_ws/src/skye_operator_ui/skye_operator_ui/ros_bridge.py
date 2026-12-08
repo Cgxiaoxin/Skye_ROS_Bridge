@@ -53,6 +53,11 @@ _LEADER_GATE_OPS: dict[str, tuple[str, str, str]] = {
     "leader_right_on": ("right", "/mode/right/leader_gate", "on"),
 }
 _LEADER_GATE_PUBLISH_REPEATS = 5
+# /mode/*/leader_gate is state, not a one-shot command: view_waypoint
+# subscribes with TRANSIENT_LOCAL, so the publisher must offer it too.
+_LATCHED_STRING_TOPICS = frozenset(
+    {"/mode/left/leader_gate", "/mode/right/leader_gate"}
+)
 
 _RECORDER_SERVICES: dict[UiMode, dict[str, str]] = {
     UiMode.teleop_record: {
@@ -519,12 +524,19 @@ class RosBridge:
             )
             from std_msgs.msg import String
 
-            # Match skye_factr_teleop event_qos() so /mode/*/leader_gate connects.
+            # VOLATILE matches skye_factr_teleop event_qos(); latched topics
+            # additionally satisfy TRANSIENT_LOCAL subscribers (view_waypoint)
+            # while staying compatible with the VOLATILE FACTR subscriber.
+            durability = (
+                DurabilityPolicy.TRANSIENT_LOCAL
+                if topic in _LATCHED_STRING_TOPICS
+                else DurabilityPolicy.VOLATILE
+            )
             qos = QoSProfile(
                 history=HistoryPolicy.KEEP_LAST,
                 depth=10,
                 reliability=ReliabilityPolicy.RELIABLE,
-                durability=DurabilityPolicy.VOLATILE,
+                durability=durability,
             )
             self._string_publishers[topic] = self._node.create_publisher(
                 String, topic, qos
