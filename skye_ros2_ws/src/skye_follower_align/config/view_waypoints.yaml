@@ -1,0 +1,34 @@
+# View-arm absolute waypoints (follower command space, degrees J1..J7).
+# Runtime converts deg → rad and publishes /gento/{side}_joint_control_abs
+# (driver applies joint_signs). Replace placeholders with measured poses.
+#
+# Usage: soft-gate the view-side leader, teleop the work side, then UI
+# "进入 PointN" moves the gated follower at vel/acc_ratio below.
+
+vel_ratio: 8
+acc_ratio: 8
+threshold_rad: 0.05
+hold_frames: 5
+timeout_s: 30.0
+
+profiles:
+  thor:
+    left:
+      # 上料视野：关左小臂 → 左大臂巡航（占位，请实机标定后改）
+      point1: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      point2: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      point3: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    right:
+      # 下料视野：关右小臂 → 右大臂巡航
+      point1: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      point2: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      point3: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  orin:
+    left:
+      point1: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      point2: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      point3: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    right:
+      point1: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      point2: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+      point3: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]

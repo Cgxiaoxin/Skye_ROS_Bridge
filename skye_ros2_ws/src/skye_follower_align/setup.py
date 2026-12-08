@@ -14,6 +14,8 @@ setup(
         ("share/" + package_name, ["package.xml"]),
         (os.path.join("share", package_name, "launch"),
          glob(os.path.join("launch", "*.launch.py"))),
+        (os.path.join("share", package_name, "config"),
+         glob(os.path.join("config", "*.yaml"))),
     ],
     install_requires=["setuptools"],
     zip_safe=True,
@@ -26,6 +28,7 @@ setup(
         "console_scripts": [
             "follower_align_node = skye_follower_align.follower_align_node:main",
             "host_keyboard_align = skye_follower_align.host_keyboard:main",
+            "view_waypoint_node = skye_follower_align.view_waypoint_node:main",
         ],
     },
 )
