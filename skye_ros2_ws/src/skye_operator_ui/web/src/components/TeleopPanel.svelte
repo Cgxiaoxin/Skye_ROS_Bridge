@@ -27,6 +27,11 @@
   $: leaderGateUi = snapshot?.features?.leader_arm_gate !== false;
   $: pendingOp = snapshot?.pending_op;
   $: commandBusy = !!busyOp || !!pendingOp;
+  $: viewPoints = snapshot?.view_waypoints?.points ?? [];
+  $: viewSide = snapshot?.view_waypoints?.side;
+  $: viewStatus = snapshot?.view_waypoints?.status;
+  $: viewGotoGate = commandAllowed('view_goto', snapshot);
+  $: viewCancelGate = commandAllowed('view_goto_cancel', snapshot);
 
   const SYNC_BUTTON = { op: 'switch_sync', label: '同步', class: 'btn-primary' };
   const OTHER_BUTTONS = [
@@ -45,14 +50,34 @@
     BUTTONS.map((btn) => [btn.op, commandAllowed(btn.op, snapshot)]),
   );
 
-  async function run(op) {
+  function pointLabel(pointId) {
+    if (pointId?.startsWith('point') && pointId.slice(5)) {
+      return `进入 Point${pointId.slice(5)}`;
+    }
+    return `进入 ${pointId}`;
+  }
+
+  async function run(op, extra = {}) {
     if (commandBusy) return;
     const gate = buttonGates[op] ?? commandAllowed(op, snapshot);
     if (!gate.allowed) return;
 
     busyOp = op;
     try {
-      await postCommand(op);
+      await postCommand(op, extra);
+    } catch (err) {
+      dispatch('error', err.message);
+    } finally {
+      busyOp = '';
+    }
+  }
+
+  async function runViewGoto(pointId) {
+    if (commandBusy) return;
+    if (!viewGotoGate.allowed) return;
+    busyOp = 'view_goto';
+    try {
+      await postCommand('view_goto', { point: pointId });
     } catch (err) {
       dispatch('error', err.message);
     } finally {
@@ -131,6 +156,40 @@
   <div class="sync-coach-slot">
     <SyncCoach coach={snapshot?.sync_coach} enterLabel="开遥操" />
   </div>
+  {#if viewPoints.length}
+    <div class="view-waypoints-block">
+      <div class="view-waypoints-row">
+        {#each viewPoints as pointId (pointId)}
+          <button
+            type="button"
+            class="btn btn-neutral action-btn"
+            class:btn-amber={viewStatus?.point === pointId && viewStatus?.state === 'MOVING'}
+            disabled={!viewGotoGate.allowed || commandBusy}
+            title={viewGotoGate.reason || pointLabel(pointId)}
+            on:click={() => runViewGoto(pointId)}
+          >
+            {pointLabel(pointId)}
+          </button>
+        {/each}
+        <button
+          type="button"
+          class="btn btn-neutral action-btn"
+          disabled={!viewCancelGate.allowed || commandBusy || viewStatus?.state !== 'MOVING'}
+          title={viewCancelGate.reason || '取消视野到位'}
+          on:click={() => run('view_goto_cancel')}
+        >
+          取消到位
+        </button>
+      </div>
+      <p class="mono view-waypoints-status">
+        视野臂：{viewSide === 'left' ? '左' : viewSide === 'right' ? '右' : '—'}
+        · 状态 {viewStatus?.state ?? 'IDLE'}
+        {#if viewStatus?.point}
+          · {viewStatus.point}
+        {/if}
+      </p>
+    </div>
+  {/if}
   {#each OTHER_BUTTONS as btn (btn.op)}
     <button
       type="button"
@@ -146,7 +205,8 @@
 
 <style>
   .leader-gate-block,
-  .sync-coach-slot {
+  .sync-coach-slot,
+  .view-waypoints-block {
     grid-column: 1 / -1;
   }
 
@@ -154,13 +214,15 @@
     margin-bottom: 0;
   }
 
-  .leader-gate-row {
+  .leader-gate-row,
+  .view-waypoints-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
     gap: 0.45rem;
   }
 
-  .leader-gate-status {
+  .leader-gate-status,
+  .view-waypoints-status {
     margin: 0.35rem 0 0;
     font-size: 0.8rem;
     color: var(--ink-muted);

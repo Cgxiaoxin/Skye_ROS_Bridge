@@ -142,6 +142,8 @@ def test_snapshot_exposes_leader_arms_and_feature_flag():
 
 
 def test_snapshot_defaults_leader_gate_on_when_missing_from_mailbox_and_cfg():
+    from pathlib import Path
+
     from skye_operator_ui.snapshot import SnapshotBuilder
     from skye_operator_ui.session_state import SessionLogic, UiMode
 
@@ -152,6 +154,7 @@ def test_snapshot_defaults_leader_gate_on_when_missing_from_mailbox_and_cfg():
 
     class FakeSup:
         cfg = {}
+        repo_root = str(Path(__file__).resolve().parents[4])
 
         def snapshot_fields(self):
             return {
@@ -170,6 +173,53 @@ def test_snapshot_defaults_leader_gate_on_when_missing_from_mailbox_and_cfg():
         "locked": False,
     }
     assert snap["features"]["leader_arm_gate"] is True
+    assert "view_waypoints" in snap
+    assert snap["view_waypoints"]["side"] is None
+    assert snap["view_waypoints"]["points"] == []
+
+
+def test_snapshot_view_waypoints_lists_points_for_gated_side():
+    from pathlib import Path
+
+    from skye_operator_ui.snapshot import SnapshotBuilder
+    from skye_operator_ui.session_state import SessionLogic, UiMode
+
+    logic = SessionLogic()
+    logic.begin_start("thor", UiMode.teleop_record)
+    logic.precheck_ok()
+    logic.mark_ready()
+
+    class Bridge:
+        def mailbox(self):
+            data = FakeBridge().mailbox()
+            data["leader_arms"] = {
+                "left_enabled": False,
+                "right_enabled": True,
+                "locked": True,
+            }
+            data["view_waypoint_status"] = {
+                "state": "IDLE",
+                "side": None,
+                "point": None,
+            }
+            return data
+
+    class FakeSup:
+        cfg = {}
+        repo_root = str(Path(__file__).resolve().parents[4])
+
+        def snapshot_fields(self):
+            return {
+                "state": logic.state().name,
+                "profile": "thor",
+                "mode": "teleop_record",
+                "step": None,
+            }
+
+    FakeSup.logic = logic
+    snap = SnapshotBuilder().build(FakeSup(), Bridge(), pending_op=None)
+    assert snap["view_waypoints"]["side"] == "left"
+    assert snap["view_waypoints"]["points"] == ["point1", "point2", "point3"]
 
 
 def test_dispatch_plan_mode_and_recorder_routing():

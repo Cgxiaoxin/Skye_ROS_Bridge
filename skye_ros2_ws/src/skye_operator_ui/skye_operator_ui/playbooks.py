@@ -108,6 +108,28 @@ def _make_step(
     }
 
 
+def _view_waypoint_argv(repo_root: str, profile: str) -> list[str]:
+    setup = os.path.join(repo_root, "skye_ros2_ws", "install", "setup.bash")
+    yaml_path = os.path.join(
+        repo_root,
+        "skye_ros2_ws",
+        "src",
+        "skye_follower_align",
+        "config",
+        "view_waypoints.yaml",
+    )
+    return [
+        "bash",
+        "-lc",
+        (
+            f"source {setup} && "
+            f"ros2 launch skye_follower_align view_waypoint.launch.py "
+            f"robot_profile:={profile} "
+            f"waypoints_file:={yaml_path}"
+        ),
+    ]
+
+
 def _teleop_playbook(
     repo_root: str,
     profile: str,
@@ -129,6 +151,13 @@ def _teleop_playbook(
             ],
             env,
             "teleop",
+            timeout_s,
+        ),
+        _make_step(
+            "view_waypoint",
+            _view_waypoint_argv(repo_root, key),
+            env,
+            "view_waypoint",
             timeout_s,
         ),
         _make_step(

@@ -10,6 +10,8 @@ def test_allowed_ops_exact_set():
             "switch_stop",
             "align_start",
             "align_cancel",
+            "view_goto",
+            "view_goto_cancel",
             "recorder_start",
             "recorder_stop",
             "takeover",
@@ -262,3 +264,41 @@ def test_leader_off_blocked_when_locked():
         leader_arm_gate_enabled=True,
     )
     assert not allowed
+
+
+def test_view_goto_requires_teleop_and_single_gated_arm():
+    session = SessionLogic()
+    session.begin_start("thor", UiMode.teleop_record)
+    session.precheck_ok()
+    session.mark_ready()
+    denied, reason = command_allowed(
+        op="view_goto",
+        session=session,
+        teleop_state="SYNCED",
+        hitl_mode=None,
+        align_status=None,
+        leader_arms={"left_enabled": False, "right_enabled": True, "locked": True},
+    )
+    assert not denied
+    assert "TELEOP" in reason
+
+    denied2, _ = command_allowed(
+        op="view_goto",
+        session=session,
+        teleop_state="TELEOP",
+        hitl_mode=None,
+        align_status=None,
+        leader_arms={"left_enabled": True, "right_enabled": True, "locked": True},
+    )
+    assert not denied2
+
+    ok, reason_ok = command_allowed(
+        op="view_goto",
+        session=session,
+        teleop_state="TELEOP",
+        hitl_mode=None,
+        align_status=None,
+        leader_arms={"left_enabled": False, "right_enabled": True, "locked": True},
+    )
+    assert ok
+    assert reason_ok == ""

@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from skye_operator_ui.hints import next_hint
 from skye_operator_ui.session_state import SessionState
 from skye_operator_ui.sync_coach import build_sync_coach
+from skye_operator_ui.view_waypoints_ui import snapshot_view_waypoints
 
 
 class _SupervisorLike(Protocol):
@@ -59,10 +60,24 @@ class SnapshotBuilder:
             now_s=time.time(),
         )
 
+        repo_root = (
+            getattr(supervisor, "repo_root", None)
+            or getattr(supervisor, "_repo_root", None)
+            or ""
+        )
+        profile = session.get("profile") or mailbox.get("robot_profile")
+        view_waypoints = snapshot_view_waypoints(
+            repo_root=str(repo_root or ""),
+            profile=profile,
+            leader_arms=mailbox.get("leader_arms"),
+            status=mailbox.get("view_waypoint_status"),
+        )
+
         return {
             "session": session,
             "teleop": {"state": teleop_state},
             "align": {"status": align_status},
+            "view_waypoints": view_waypoints,
             "hitl": {"mode": hitl_mode, "source": hitl_source},
             "recording": {"active": bool(mailbox.get("recording_active"))},
             "arms": {

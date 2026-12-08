@@ -11,6 +11,8 @@ ALLOWED_OPS: frozenset[str] = frozenset(
         "switch_stop",
         "align_start",
         "align_cancel",
+        "view_goto",
+        "view_goto_cancel",
         "recorder_start",
         "recorder_stop",
         "takeover",
@@ -42,6 +44,8 @@ _TELEOP_OPS = frozenset(
         "switch_stop",
         "align_start",
         "align_cancel",
+        "view_goto",
+        "view_goto_cancel",
         "leader_left_off",
         "leader_left_on",
         "leader_right_off",
@@ -156,6 +160,23 @@ def command_allowed(
     if op == "align_cancel":
         if align_status != "ALIGNING":
             return False, "当前未在对齐中"
+        return True, ""
+
+    if op == "view_goto":
+        if mode != UiMode.teleop_record:
+            return False, "当前为 DAgger 模式，无法切换视野点位"
+        if teleop_state != "TELEOP":
+            return False, "请先开启遥操（TELEOP）后再切换视野点位"
+        arms = leader_arms or {}
+        left_on = arms.get("left_enabled", True) is not False
+        right_on = arms.get("right_enabled", True) is not False
+        if left_on == right_on:
+            return False, "请先仅关闭一侧小臂（视野侧），再切换点位"
+        return True, ""
+
+    if op == "view_goto_cancel":
+        if mode != UiMode.teleop_record:
+            return False, "当前为 DAgger 模式，无法取消视野点位"
         return True, ""
 
     if op == "switch_sync":

@@ -91,6 +91,29 @@ export function commandAllowed(op, snapshot) {
     return { allowed: true, reason: '' };
   }
 
+  if (op === 'view_goto') {
+    if (mode !== 'teleop_record') {
+      return { allowed: false, reason: '当前为 DAgger 模式，无法切换视野点位' };
+    }
+    if (teleopState !== 'TELEOP') {
+      return { allowed: false, reason: '请先开启遥操（TELEOP）后再切换视野点位' };
+    }
+    const arms = snapshot.leader_arms;
+    const leftOn = arms?.left_enabled !== false;
+    const rightOn = arms?.right_enabled !== false;
+    if (leftOn === rightOn) {
+      return { allowed: false, reason: '请先仅关闭一侧小臂（视野侧），再切换点位' };
+    }
+    return { allowed: true, reason: '' };
+  }
+
+  if (op === 'view_goto_cancel') {
+    if (mode !== 'teleop_record') {
+      return { allowed: false, reason: '当前为 DAgger 模式，无法取消视野点位' };
+    }
+    return { allowed: true, reason: '' };
+  }
+
   if (op === 'switch_sync') {
     if (snapshot.features?.leader_arm_gate !== false) {
       const arms = snapshot.leader_arms;

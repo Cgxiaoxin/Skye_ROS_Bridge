@@ -35,6 +35,10 @@ _PENDING_CONFIRMERS: dict[str, Any] = {
     "align_start": lambda m: m.get("align_status") == "ALIGNING"
     or m.get("align_status") in _ALIGN_DONE,
     "align_cancel": lambda m: m.get("align_status") != "ALIGNING",
+    "view_goto": lambda m: (m.get("view_waypoint_status") or {}).get("state")
+    in ("MOVING", "ARRIVED", "TIMEOUT", "REJECTED"),
+    "view_goto_cancel": lambda m: (m.get("view_waypoint_status") or {}).get("state")
+    != "MOVING",
     "takeover": lambda m: m.get("hitl_mode") == "HANDOVER_SYNC",
     "enter_teleop": lambda m: m.get("hitl_mode") == "HUMAN",
     "return": lambda m: m.get("hitl_mode") == "AUTONOMOUS",
@@ -78,6 +82,7 @@ class PendingTracker:
 
 class CommandBody(BaseModel):
     op: str
+    point: str | None = None
 
 
 class SessionStartBody(BaseModel):
@@ -266,7 +271,7 @@ def create_app(
                     content={"ok": False, "reason": reason},
                 )
 
-        ok, reason = bridge.dispatch(op)
+        ok, reason = bridge.dispatch(op, point=body.point)
         if not ok:
             pending.clear()
             logger.warning("command failed op=%s reason=%s", op, reason or "命令派发失败")

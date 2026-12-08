@@ -61,7 +61,7 @@ def test_playbook_for_teleop_record():
     repo = "/data/repo"
     cfg = {"step_timeout_s": 90.0}
     steps = playbook_for(UiMode.teleop_record, repo, "thor", cfg)
-    assert [s["id"] for s in steps] == ["teleop", "recorder"]
+    assert [s["id"] for s in steps] == ["teleop", "view_waypoint", "recorder"]
     assert steps[0]["argv"] == [
         "bash",
         f"{repo}/scripts/teleop.sh",
@@ -75,8 +75,12 @@ def test_playbook_for_teleop_record():
     assert steps[0]["env"]["ROS_DOMAIN_ID"] == "20"
     assert steps[0]["env"]["ROBOT_IP"] == "6.6.7.191"
     assert "FASTRTPS_DEFAULT_PROFILES_FILE" not in steps[0]["env"]
-    assert steps[1]["id"] == "recorder"
-    assert steps[1]["health_key"] == "recorder"
+    assert steps[1]["id"] == "view_waypoint"
+    assert steps[1]["health_key"] == "view_waypoint"
+    assert "view_waypoint.launch.py" in steps[1]["argv"][-1]
+    assert "robot_profile:=thor" in steps[1]["argv"][-1]
+    assert steps[2]["id"] == "recorder"
+    assert steps[2]["health_key"] == "recorder"
 
 
 def test_playbook_teleop_record_orin_domain():

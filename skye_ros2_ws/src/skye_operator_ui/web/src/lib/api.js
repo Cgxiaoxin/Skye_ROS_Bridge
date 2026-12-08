@@ -8,11 +8,12 @@ async function parseError(response) {
   }
 }
 
-export async function postCommand(op) {
+export async function postCommand(op, extra = {}) {
+  const body = { op, ...extra };
   const r = await fetch('/api/command', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ op }),
+    body: JSON.stringify(body),
   });
   if (!r.ok) throw new Error(await parseError(r));
   return r.json();

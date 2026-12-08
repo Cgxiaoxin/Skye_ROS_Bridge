@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 FRESHNESS_S = 1.0
 ALIGN_FRESHNESS_S = 2.0
+VIEW_WAYPOINT_FRESHNESS_S = 2.0
 TRIGGER_TIMEOUT_S = 2.0
 TRIGGER_POLL_S = 0.01
 LEADER_GATE_TIMEOUT_S = 15.0
@@ -30,6 +31,7 @@ _STRING_OPS: dict[str, tuple[str, str]] = {
     "switch_teleop": ("/mode/switch_teleop", "switch_teleop"),
     "switch_stop": ("/mode/switch_stop", "switch_stop"),
     "align_cancel": ("/mode/align_cancel", "align_cancel"),
+    "view_goto_cancel": ("/mode/view_goto_cancel", "view_goto_cancel"),
     "takeover": ("/skye/intervention_cmd", "takeover"),
     "enter_teleop": ("/skye/intervention_cmd", "enter_teleop"),
     "return": ("/skye/intervention_cmd", "return"),
@@ -69,10 +71,16 @@ def dispatch_plan(
     ui_mode: UiMode | None,
     *,
     align_payload: str | None = None,
+    view_point: str | None = None,
 ) -> tuple[str, str, str] | None:
     """Pure dispatch mapping: (kind, target, payload). kind is string|trigger|leader_gate."""
     if op == "align_start":
         return ("string", "/mode/align_follower", align_payload or "align_follower")
+    if op == "view_goto":
+        point = (view_point or "").strip()
+        if not point:
+            return None
+        return ("string", "/mode/view_goto", point)
     if op in _LEADER_GATE_OPS:
         side, topic, action = _LEADER_GATE_OPS[op]
         # target carries "side|topic" so dispatch can update bookkeeping + publish.
@@ -171,6 +179,8 @@ class RosBridge:
         self._control_mode_stamp: float | None = None
         self._teleop_state: str | None = None
         self._align_status: str | None = None
+        self._view_waypoint_status: dict[str, Any] | None = None
+        self._view_waypoint_stamp: float | None = None
         self._hitl_mode: str | None = None
         self._hitl_source: str | None = None
         self._left_joints: list[float] = []
@@ -241,6 +251,13 @@ class RosBridge:
             teleop_qos,
             callback_group=self._cb_group,
         )
+        node.create_subscription(
+            String,
+            "/view_waypoint/status",
+            self._view_waypoint_status_callback,
+            teleop_qos,
+            callback_group=self._cb_group,
+        )
         for side in ("left", "right"):
             node.create_subscription(
                 String,
@@ -274,6 +291,8 @@ class RosBridge:
         """Drop latched session state so a stopped session shows no stale values."""
         self._teleop_state = None
         self._align_status = None
+        self._view_waypoint_status = None
+        self._view_waypoint_stamp = None
         self._hitl_mode = None
         self._hitl_source = None
         self._align_stamp = None
@@ -302,6 +321,7 @@ class RosBridge:
         return {
             "teleop_state": self._teleop_state,
             "align_status": self._align_status,
+            "view_waypoint_status": getattr(self, "_view_waypoint_status", None),
             "hitl_mode": self._hitl_mode,
             "hitl_source": self._hitl_source,
             "left_joints": list(self._left_joints),
@@ -314,6 +334,7 @@ class RosBridge:
             "leader_arms": self._leader_gate.snapshot(),
             "sync_progress_left": self._sync_progress.get("left"),
             "sync_progress_right": self._sync_progress.get("right"),
+            "robot_profile": getattr(self, "_robot_profile", None),
         }
 
     def health(self, key: str) -> bool:
@@ -322,6 +343,12 @@ class RosBridge:
         if key == "align":
             return self._align_status is not None and self._is_fresh(
                 self._align_stamp, ALIGN_FRESHNESS_S
+            )
+        if key == "view_waypoint":
+            status = getattr(self, "_view_waypoint_status", None)
+            stamp = getattr(self, "_view_waypoint_stamp", None)
+            return status is not None and self._is_fresh(
+                stamp, VIEW_WAYPOINT_FRESHNESS_S
             )
         if key == "arbiter":
             return self._is_fresh(self._control_mode_stamp, FRESHNESS_S)
@@ -336,7 +363,7 @@ class RosBridge:
             return self._is_fresh(self._control_mode_stamp, FRESHNESS_S)
         return False
 
-    def dispatch(self, op: str) -> tuple[bool, str]:
+    def dispatch(self, op: str, *, point: str | None = None) -> tuple[bool, str]:
         if not validate_op(op):
             return False, "未知命令，已拒绝"
 
@@ -348,8 +375,15 @@ class RosBridge:
                 align_payload = self._leader_gate.align_payload()
                 if align_payload is None:
                     return False, "两侧小臂已关闭，无法对齐"
+            if op == "view_goto" and not (point or "").strip():
+                return False, "缺少视野点位名称（point）"
 
-            plan = dispatch_plan(op, self._ui_mode, align_payload=align_payload)
+            plan = dispatch_plan(
+                op,
+                self._ui_mode,
+                align_payload=align_payload,
+                view_point=point,
+            )
             if plan is None:
                 return False, "命令当前不可用"
 
@@ -379,6 +413,7 @@ class RosBridge:
         return {
             "driver": self.health("driver"),
             "align": self.health("align"),
+            "view_waypoint": self.health("view_waypoint"),
             "arbiter": self.health("arbiter"),
             "teleop": self.health("teleop"),
             "marvin": self.health("marvin"),
@@ -437,6 +472,21 @@ class RosBridge:
     def _align_status_callback(self, msg: Any) -> None:
         self._align_status = msg.data
         self._align_stamp = time.monotonic()
+
+    def _view_waypoint_status_callback(self, msg: Any) -> None:
+        raw = msg.data if isinstance(msg.data, str) else str(msg.data)
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            payload = {"state": raw.strip() or None, "side": None, "point": None}
+        if not isinstance(payload, dict):
+            payload = {"state": str(payload), "side": None, "point": None}
+        self._view_waypoint_status = {
+            "state": payload.get("state"),
+            "side": payload.get("side"),
+            "point": payload.get("point"),
+        }
+        self._view_waypoint_stamp = time.monotonic()
 
     def _sync_progress_callback(self, msg: Any) -> None:
         self._ingest_sync_progress(msg.data)

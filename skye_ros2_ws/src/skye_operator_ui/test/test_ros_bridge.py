@@ -300,6 +300,28 @@ def test_dispatch_align_start_uses_gate_payload_and_rejects_none():
     assert published == [("/mode/align_follower", "align_follower_left")]
 
 
+def test_dispatch_view_goto_requires_point_and_publishes():
+    from skye_operator_ui.ros_bridge import dispatch_plan
+
+    assert dispatch_plan("view_goto", UiMode.teleop_record) is None
+    assert dispatch_plan(
+        "view_goto", UiMode.teleop_record, view_point="point2"
+    ) == ("string", "/mode/view_goto", "point2")
+
+    bridge = _bare_bridge()
+    bridge._ui_mode = UiMode.teleop_record
+    published = []
+    bridge._publish_string = lambda topic, data: published.append((topic, data)) or (
+        True,
+        "",
+    )
+    ok, reason = bridge.dispatch("view_goto")
+    assert ok is False
+    assert "point" in reason
+    assert bridge.dispatch("view_goto", point="point1") == (True, "")
+    assert published == [("/mode/view_goto", "point1")]
+
+
 def test_dispatch_switch_sync_does_not_lock_until_teleop_state():
     bridge = _bare_bridge()
     bridge._ui_mode = UiMode.teleop_record
