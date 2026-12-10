@@ -63,7 +63,7 @@ from test_robotiq_right_485 import (  # noqa: E402
 #   右臂: ARM1 / 485A / slave 9
 # =============================================================================
 
-ROBOT_IP = "6.6.7.191"
+ROBOT_IP = "6.6.7.190"
 
 # --- 左臂目标开度 (mm) ---
 # 实机遥操：左闭 2 mm / 右闭 13 mm
@@ -81,7 +81,7 @@ MOVE_SETTLE_S = 2.0  # 动作后等待反馈稳定时间 (s)
 
 # 硬件映射
 GRIPPERS = {
-    "left": {"arm": ARM0, "label": "左臂", "chn": CH485B, "slave": SLAVE_ID_DEFAULT},
+    "left": {"arm": ARM0, "label": "左臂", "chn": CH485A, "slave": SLAVE_ID_DEFAULT},
     "right": {"arm": ARM1, "label": "右臂", "chn": CH485A, "slave": SLAVE_ID_DEFAULT},
 }
 
