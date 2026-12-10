@@ -59,7 +59,7 @@ controller:
       kd: 0.04315069084
     gripper:
       limit_max: 0.52517
-      limit_min: -0.0175
+      limit_min: -0.0375
       gripper_setpoint: 0.5
       kp: 0.301658022
       kd: 0.0315069084

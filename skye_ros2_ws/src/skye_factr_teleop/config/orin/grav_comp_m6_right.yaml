@@ -58,8 +58,8 @@ controller:
       kd: 0.04315069084
     gripper:
       limit_max: 0.52517
-      limit_min: -0.0175
-      # TELEOP/SYNC 默认回弹目标（张开位）  limit_min/max = -0.0175 / 0.52517  最大0.52
+      limit_min: -0.0375
+      # TELEOP/SYNC 默认回弹目标（张开位）  limit_min/max = -0.0375 / 0.52517  最大0.52
       gripper_setpoint: 0.5
       kp: 0.301658022
       kd: 0.0315069084
